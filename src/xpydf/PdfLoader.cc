@@ -33,22 +33,129 @@
 #include "ImageDataDev.h"
 #include "ImageInfoDev.h"
 
+#include <Python.h>
+#include <string>
+
+static int pythonWarning(const char *message)
+{
+    if (!Py_IsInitialized()) {
+        fprintf(stderr, "WARNING: %s\n", message);
+        return 0;
+    }
+
+    PyGILState_STATE gstate = PyGILState_Ensure();
+
+    int result = PyErr_WarnExplicit(
+        PyExc_UserWarning,
+        message,
+        "xpydf",
+        0,
+        "xpydf",
+        NULL
+    );
+
+    PyGILState_Release(gstate);
+
+    return result;
+}
+
+static void registerFont(const char *name, const std::string &path)
+{
+    FILE *f = fopen(path.c_str(), "rb");
+
+    if (!f) {
+        std::string message =
+            std::string("Font not found: ") + name + " (" + path + ")";
+
+        pythonWarning(message.c_str());
+        return;
+    }
+
+    fclose(f);
+
+    globalParams->addFontFile(
+        new GString(name),
+        new GString(path.c_str())
+    );
+}
+
+static bool hasBase14Font(const char *name)
+{
+    int fontNum = 0;
+    double oblique = 0;
+
+    GString fontName(name);
+
+    GString *path = globalParams->findBase14FontFile(
+        &fontName, &fontNum, &oblique
+    );
+
+    if (path) {
+        delete path;
+        return true;
+    }
+
+    return false;
+}
+
+static void registerMissingBase14Fonts(const std::string &fontDir)
+{
+    struct FontEntry {
+        const char *name;
+        const char *file;
+    };
+
+    static const FontEntry fonts[] = {
+        { "Courier",               "n022003l.pfb" },
+        { "Courier-Bold",          "n022004l.pfb" },
+        { "Courier-BoldOblique",   "n022024l.pfb" },
+        { "Courier-Oblique",       "n022023l.pfb" },
+
+        { "Helvetica",             "n019003l.pfb" },
+        { "Helvetica-Bold",        "n019004l.pfb" },
+        { "Helvetica-BoldOblique", "n019024l.pfb" },
+        { "Helvetica-Oblique",     "n019023l.pfb" },
+
+        { "Symbol",                "s050000l.pfb" },
+
+        { "Times-Bold",            "n021004l.pfb" },
+        { "Times-BoldItalic",      "n021024l.pfb" },
+        { "Times-Italic",          "n021023l.pfb" },
+        { "Times-Roman",           "n021003l.pfb" },
+
+        { "ZapfDingbats",          "d050000l.pfb" }
+    };
+
+    for (const auto &font : fonts) {
+        if (!hasBase14Font(font.name)) {
+            registerFont(font.name, fontDir + font.file);
+        }
+    }
+}
 
 static void outputToStringStream(void *stream, const char *text, int len) {
   ((std::stringstream *)stream)->write(text, len);
 }
 
-
 PdfLoader::PdfLoader(LoaderConfig config, char *fileName, char *ownerPw, char *userPw) {
-  if (globalParams == NULL) {
-    globalParams = new GlobalParams("");
-  }
 
+    if (globalParams == NULL) {
+
+        globalParams = new GlobalParams("");
+
+        globalParams->setErrQuiet(config.quiet);
+
+        // initialise system fonts first 
+        globalParams->setupBaseFonts(NULL);
+
+        // try to add missing Base-14-fonts 
+        registerMissingBase14Fonts("fonts/");
+    }
+  
   globalParams->setPrintStatusInfo(config.verbose);
   globalParams->setErrQuiet(config.quiet);
   globalParams->setMapNumericCharNames(config.mapNumericCharNames);
   globalParams->setMapUnknownCharNames(config.mapUnknownCharNames);
-  globalParams->setupBaseFonts(NULL);
 
   switch (config.mode) {
     default:
