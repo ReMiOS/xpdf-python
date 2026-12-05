@@ -141,8 +141,8 @@ PdfLoader::PdfLoader(LoaderConfig config, char *fileName, char *ownerPw, char *u
 
     if (globalParams == NULL) {
 
-        globalParams = new GlobalParams("");
-
+        globalParams = new GlobalParams("xpdfrc");
+  
         globalParams->setErrQuiet(config.quiet);
 
         // initialise system fonts first 
