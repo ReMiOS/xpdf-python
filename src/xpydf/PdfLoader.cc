@@ -59,26 +59,6 @@ static int pythonWarning(const char *message)
     return result;
 }
 
-static void registerFont(const char *name, const std::string &path)
-{
-    FILE *f = fopen(path.c_str(), "rb");
-
-    if (!f) {
-        std::string message =
-            std::string("Font not found: ") + name + " (" + path + ")";
-
-        pythonWarning(message.c_str());
-        return;
-    }
-
-    fclose(f);
-
-    globalParams->addFontFile(
-        new GString(name),
-        new GString(path.c_str())
-    );
-}
-
 static bool hasBase14Font(const char *name)
 {
     int fontNum = 0;
@@ -98,37 +78,35 @@ static bool hasBase14Font(const char *name)
     return false;
 }
 
-static void registerMissingBase14Fonts(const std::string &fontDir)
+static void checkBase14Fonts()
 {
-    struct FontEntry {
-        const char *name;
-        const char *file;
+    static const char *fonts[] = {
+        "Courier",
+        "Courier-Bold",
+        "Courier-BoldOblique",
+        "Courier-Oblique",
+
+        "Helvetica",
+        "Helvetica-Bold",
+        "Helvetica-BoldOblique",
+        "Helvetica-Oblique",
+
+        "Symbol",
+
+        "Times-Bold",
+        "Times-BoldItalic",
+        "Times-Italic",
+        "Times-Roman",
+
+        "ZapfDingbats"
     };
 
-    static const FontEntry fonts[] = {
-        { "Courier",               "n022003l.pfb" },
-        { "Courier-Bold",          "n022004l.pfb" },
-        { "Courier-BoldOblique",   "n022024l.pfb" },
-        { "Courier-Oblique",       "n022023l.pfb" },
+    for (const char *font : fonts) {
+        if (!hasBase14Font(font)) {
+            std::string message =
+                std::string("Font not found: ") + font;
 
-        { "Helvetica",             "n019003l.pfb" },
-        { "Helvetica-Bold",        "n019004l.pfb" },
-        { "Helvetica-BoldOblique", "n019024l.pfb" },
-        { "Helvetica-Oblique",     "n019023l.pfb" },
-
-        { "Symbol",                "s050000l.pfb" },
-
-        { "Times-Bold",            "n021004l.pfb" },
-        { "Times-BoldItalic",      "n021024l.pfb" },
-        { "Times-Italic",          "n021023l.pfb" },
-        { "Times-Roman",           "n021003l.pfb" },
-
-        { "ZapfDingbats",          "d050000l.pfb" }
-    };
-
-    for (const auto &font : fonts) {
-        if (!hasBase14Font(font.name)) {
-            registerFont(font.name, fontDir + font.file);
+            pythonWarning(message.c_str());
         }
     }
 }
@@ -148,8 +126,8 @@ PdfLoader::PdfLoader(LoaderConfig config, char *fileName, char *ownerPw, char *u
         // initialise system fonts first 
         globalParams->setupBaseFonts(NULL);
 
-        // try to add missing Base-14-fonts 
-        registerMissingBase14Fonts("fonts/");
+        // check availability of fonts
+        checkBase14Fonts();
     }
   
   globalParams->setPrintStatusInfo(config.verbose);
