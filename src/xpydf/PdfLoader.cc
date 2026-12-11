@@ -34,9 +34,9 @@
 #include "ImageInfoDev.h"
 
 #include <Python.h>
-#include <string>
 
-static int pythonWarning(const char *message)
+
+static int pythonWarning(PyObject *category, const char *message)
 {
     if (!Py_IsInitialized()) {
         fprintf(stderr, "WARNING: %s\n", message);
@@ -46,10 +46,10 @@ static int pythonWarning(const char *message)
     PyGILState_STATE gstate = PyGILState_Ensure();
 
     int result = PyErr_WarnExplicit(
-        PyExc_UserWarning,
+        category,
         message,
         "xpydf",
-        0,
+        1,
         "xpydf",
         NULL
     );
@@ -59,7 +59,7 @@ static int pythonWarning(const char *message)
     return result;
 }
 
-static bool hasBase14Font(const char *name)
+static bool hasFont(const char *name)
 {
     int fontNum = 0;
     double oblique = 0;
@@ -78,7 +78,7 @@ static bool hasBase14Font(const char *name)
     return false;
 }
 
-static void checkBase14Fonts()
+static void checkFonts()
 {
     static const char *fonts[] = {
         "Courier",
@@ -102,11 +102,11 @@ static void checkBase14Fonts()
     };
 
     for (const char *font : fonts) {
-        if (!hasBase14Font(font)) {
+        if (!hasFont(font)) {
             std::string message =
                 std::string("Font not found: ") + font;
 
-            pythonWarning(message.c_str());
+            pythonWarning(PyExc_UserWarning, message.c_str());
         }
     }
 }
@@ -127,7 +127,7 @@ PdfLoader::PdfLoader(LoaderConfig config, char *fileName, char *ownerPw, char *u
         globalParams->setupBaseFonts(NULL);
 
         // check availability of fonts
-        checkBase14Fonts();
+        checkFonts();
     }
   
   globalParams->setPrintStatusInfo(config.verbose);
