@@ -24,5 +24,8 @@
 # Version 0.1.6 (09-jun-2023)
  - Implement pdftopng functionality
 
-# Version 0.1.7 (18-apr-2026)
- - Update to xpdf-4.04 sources
+# Version 0.1.7 (16-dec-2026)
+ - Update to xpdf-4.06 sources 
+ - Fixed memory leaks in PdfLoader(), extractText(), extractImages(), pageToImage() and extractPageInfo()
+ - Added missing font detection
+ - Improvements for overall robustness

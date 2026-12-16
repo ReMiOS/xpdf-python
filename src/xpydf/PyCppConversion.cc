@@ -9,6 +9,14 @@
 
 using namespace std;
 
+// ------------------- Memory helper -------------------
+
+static int setItem(PyObject *dict, const char *key, PyObject *val) {
+    if (!val) return -1;
+    int rc = PyDict_SetItemString(dict, key, val);
+    Py_DECREF(val);
+    return rc;
+}
 // ------------------- Helpers for converting between Python and C++ -------------------
 
 PyObject *vectorStringToList(const vector<string> &data) {
@@ -37,10 +45,10 @@ PyObject *vectorPagesToList(const std::vector<PageImageInfo> &data) {
         PyObject *dictObj = PyDict_New();
         if (!dictObj) throw logic_error("Unable to allocate memory for Python dict");
 
-        PyDict_SetItemString(dictObj, "page_number", PyLong_FromLong((long)data[i].pageNum));
-        PyDict_SetItemString(dictObj, "width", PyFloat_FromDouble(data[i].width));
-        PyDict_SetItemString(dictObj, "height", PyFloat_FromDouble(data[i].height));
-        PyDict_SetItemString(dictObj, "images", vectorImagesToList(data[i].images));
+        setItem(dictObj, "page_number", PyLong_FromLong((long)data[i].pageNum));
+        setItem(dictObj, "width", PyFloat_FromDouble(data[i].width));
+        setItem(dictObj, "height", PyFloat_FromDouble(data[i].height));
+        setItem(dictObj, "images", vectorImagesToList(data[i].images));
 
         PyList_SET_ITEM(listObj, i, dictObj);
     }
@@ -56,8 +64,8 @@ PyObject *vectorImagesToList(const std::vector<ImageInfo> &data) {
         PyObject *dictObj = PyDict_New();
         if (!dictObj) throw logic_error("Unable to allocate memory for Python dict");
 
-        PyDict_SetItemString(dictObj, "width", PyFloat_FromDouble(data[i].width));
-        PyDict_SetItemString(dictObj, "height", PyFloat_FromDouble(data[i].height));
+        setItem(dictObj, "width", PyFloat_FromDouble(data[i].width));
+        setItem(dictObj, "height", PyFloat_FromDouble(data[i].height));
 
         PyList_SET_ITEM(listObj, i, dictObj);
     }

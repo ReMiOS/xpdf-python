@@ -1,4 +1,5 @@
 #include <stdio.h>
+
 #include <iostream>
 #include <string>
 #include <vector>
@@ -13,6 +14,28 @@
 
 using namespace std;
 
+// ------------------- Memory helpers -------------------
+
+// Frees pixel buffer when numpy array is released.
+static void freePixelBuffer(PyObject *capsule) {
+    free(PyCapsule_GetPointer(capsule, "xpydf.pixels"));
+}
+
+// Create array
+static void setOwner(PyObject *array, void *data) {
+    if (!data) return;
+    PyObject *capsule = PyCapsule_New(data, "xpydf.pixels", freePixelBuffer);
+    PyArray_SetBaseObject((PyArrayObject *)array, capsule); // steals capsule
+}
+
+// Reshape array and release the flat array and the shape tuple.
+static PyObject *reshapeOwned(PyObject *flat, PyObject *shape) {
+    PyObject *reshaped = PyArray_Reshape((PyArrayObject *)flat, shape);
+    Py_DECREF(flat);
+    Py_DECREF(shape);
+    return reshaped;
+}
+
 // ------------------- Class wrappers -------------------
 
 PyObject *construct(PyObject *self, PyObject *args) {
@@ -23,7 +46,7 @@ PyObject *construct(PyObject *self, PyObject *args) {
     char *ownerPw = NULL;
     char *userPw = NULL;
     
-    PyArg_ParseTuple(args, "Opppppippzz", &pobj0,
+    if (!PyArg_ParseTuple(args, "Opppppippzz", &pobj0,
         &(config.clipText),
         &(config.discardDiag),
         &(config.discardRotatedText),
@@ -34,9 +57,10 @@ PyObject *construct(PyObject *self, PyObject *args) {
         &(config.mapUnknownCharNames),
         &ownerPw,
         &userPw
-    );
+    )) return NULL;
     
     char *fileName = (char *)PyUnicode_AsUTF8AndSize(pobj0, &size);
+    if (!fileName) return NULL;
     
     PdfLoader *loader = new PdfLoader(config, fileName, ownerPw, userPw);
 
@@ -94,7 +118,6 @@ PyObject *construct(PyObject *self, PyObject *args) {
     }
 
     PyObject *loaderCapsule = PyCapsule_New((void *)loader, "loaderPtr", NULL);
-    // PyCapsule_SetPointer(loaderCapsule, (void *)loader);
     
     if (!loaderCapsule) {
         delete loader;
@@ -106,7 +129,7 @@ PyObject *construct(PyObject *self, PyObject *args) {
 PyObject *extractText(PyObject *self, PyObject *args) {
    
     PyObject *loaderCapsule;
-    PyArg_ParseTuple(args, "O", &loaderCapsule);
+    if (!PyArg_ParseTuple(args, "O", &loaderCapsule)) return NULL;
 
     PdfLoader *loader = (PdfLoader *)PyCapsule_GetPointer(loaderCapsule, "loaderPtr");
     if (!loader) {
@@ -121,7 +144,7 @@ PyObject *extractText(PyObject *self, PyObject *args) {
 PyObject *extractPageInfo(PyObject *self, PyObject *args) {
     
     PyObject *loaderCapsule;
-    PyArg_ParseTuple(args, "O", &loaderCapsule);
+    if (!PyArg_ParseTuple(args, "O", &loaderCapsule)) return NULL;
 
     PdfLoader *loader = (PdfLoader *)PyCapsule_GetPointer(loaderCapsule, "loaderPtr");
     if (!loader) {
@@ -134,132 +157,73 @@ PyObject *extractPageInfo(PyObject *self, PyObject *args) {
 }
 
 PyObject *extractImages(PyObject *self, PyObject *args) {
-    
     PyObject *loaderCapsule;
     int pageNum;
-
-    if (!PyArg_ParseTuple(args, "Oi", &loaderCapsule, &pageNum)) {
-        return NULL;
-    }
+    if (!PyArg_ParseTuple(args, "Oi", &loaderCapsule, &pageNum)) return NULL;
 
     PdfLoader *loader = (PdfLoader *)PyCapsule_GetPointer(loaderCapsule, "loaderPtr");
     if (!loader) {
-        return NULL; 
+        return NULL;
     }
-    
     vector<Image> images = loader->extractImages(pageNum);
     
     PyObject *imageList = PyList_New(images.size());
-    if (!imageList) {
-        for (auto &image : images)
-            free(image.data);
-        return NULL;
-    }
-       
+    PyObject *array;
+    
     for (size_t i = 0; i < images.size(); i++) {
       Image image = images[i];
       npy_intp dims[1] = {image.size};
-      PyObject *array = PyArray_SimpleNewFromData(1, dims, NPY_UINT8, image.data);
-      if (!array) {
-          free(image.data);
-          for (size_t j = i + 1; j < images.size(); j++)
-              free(images[j].data);
-
-          Py_DECREF(imageList);
-          return NULL;
-      }
-        
-      // NumPy becomes owner of image.data
-      PyArray_ENABLEFLAGS((PyArrayObject *)array, NPY_ARRAY_OWNDATA);
-
-      PyObject *shape = NULL;
-
-      // P4 and P5 are grayscale/bitmap images.
-      // P6 contains RGB images with 3 channels.
-      if (image.image_type == IMAGE_TYPES::P4) {
-        shape = Py_BuildValue("ii", image.height, image.width);
-      } else if (image.image_type == IMAGE_TYPES::P5) {
-        shape = Py_BuildValue("ii", image.height, image.width);
-      } else if (image.image_type == IMAGE_TYPES::P6) {
-        shape = Py_BuildValue("iii", image.height, image.width, 3);
-      }
-
-      if (shape) {
-          PyObject *reshaped = PyArray_Reshape( (PyArrayObject *)array, shape );
-
-          Py_DECREF(shape);
-          Py_DECREF(array);
-
-          array = reshaped;
-
-          if (!array) {
-              for (size_t j = i + 1; j < images.size(); j++)
-                  free(images[j].data);
-
-              Py_DECREF(imageList);
-              return NULL;
-          }
-      } else if (image.image_type == IMAGE_TYPES::P4 ||
-         image.image_type == IMAGE_TYPES::P5 ||
-         image.image_type == IMAGE_TYPES::P6) {
-
-        Py_DECREF(array);
-
-        for (size_t j = i + 1; j < images.size(); j++)
-            free(images[j].data);
-
-        Py_DECREF(imageList);
-        return NULL;
-    }
+      array = PyArray_SimpleNewFromData(1, dims, NPY_UINT8, image.data);
+      setOwner(array, image.data);
       
-      PyList_SET_ITEM(imageList, i, array);
+      // Only reshape P6 images, P4 contain multiple pixels per byte
+      if (image.image_type == IMAGE_TYPES::P4) {
+        PyObject *shape = Py_BuildValue("ii", image.height, image.width);
+        array = reshapeOwned(array, shape);
+      } else if (image.image_type == IMAGE_TYPES::P5) {
+        PyObject *shape = Py_BuildValue("ii", image.height, image.width);
+        array = reshapeOwned(array, shape);
+      } else if (image.image_type == IMAGE_TYPES::P6) {
+        PyObject *shape = Py_BuildValue("iii", image.height, image.width, 3);
+        array = reshapeOwned(array, shape);
+      }
+
+      PyList_SetItem(imageList, i, array);
     }
 
     return imageList;
 }
 
 PyObject *pageToImage(PyObject *self, PyObject *args) {
-    vector<string> res;
-    
     PyObject *loaderCapsule;
     int pageNum, dpi;
-    PyArg_ParseTuple(args, "Oii", &loaderCapsule, &pageNum, &dpi);
+    if (!PyArg_ParseTuple(args, "Oii", &loaderCapsule, &pageNum, &dpi)) return NULL;
 
     PdfLoader *loader = (PdfLoader *)PyCapsule_GetPointer(loaderCapsule, "loaderPtr");
     if (!loader) {
         return NULL;
     }
-    
     Image pageImage = loader->pageToImage(pageNum, dpi);
+
+    if (!pageImage.data) {
+        Py_RETURN_NONE;
+    }
     
-    // PyObject *array;
+    PyObject *array;
     
     npy_intp dims[1] = {pageImage.size};
-    PyObject *array = PyArray_SimpleNewFromData(1, dims, NPY_UINT8, pageImage.data);
-    
-    if (!array) {
-        free(pageImage.data);
-        return NULL;
-    }
-    PyArray_ENABLEFLAGS((PyArrayObject *)array, NPY_ARRAY_OWNDATA);
+    array = PyArray_SimpleNewFromData(1, dims, NPY_UINT8, pageImage.data);
+    setOwner(array, pageImage.data);
     
     PyObject *shape = Py_BuildValue("iii", pageImage.height, pageImage.width, 3);
-    if (!shape) {
-        Py_DECREF(array);
-        return NULL;
-    }
-    
-    PyObject *reshaped = PyArray_Reshape((PyArrayObject *)array, shape);
+    array = reshapeOwned(array, shape);
 
-    Py_DECREF(shape);
-    Py_DECREF(array);
-
-    return reshaped;
+    return array;
 }
 
 PyObject *deleteObject(PyObject *self, PyObject *args) {
     PyObject *loaderCapsule;
-    PyArg_ParseTuple(args, "O", &loaderCapsule);
+    if (!PyArg_ParseTuple(args, "O", &loaderCapsule)) return NULL;
     
     PdfLoader *loader = (PdfLoader *)PyCapsule_GetPointer(loaderCapsule, "loaderPtr");
     
@@ -267,12 +231,6 @@ PyObject *deleteObject(PyObject *self, PyObject *args) {
         delete loader;
     }
 
-    void *context = PyCapsule_GetContext(loaderCapsule);
-    
-    if (context) {
-        delete context;
-    }
-    
     return Py_BuildValue("");
 }
 

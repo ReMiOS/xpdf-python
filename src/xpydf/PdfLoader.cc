@@ -123,7 +123,7 @@ PdfLoader::PdfLoader(LoaderConfig config, char *fileName, char *ownerPw, char *u
   
         globalParams->setErrQuiet(config.quiet);
 
-        // initialise system fonts first 
+        // initialise system fonts
         globalParams->setupBaseFonts(NULL);
 
         // check availability of fonts
@@ -268,7 +268,7 @@ std::vector<Image> PdfLoader::extractImages(int pageNum) {
   std::vector<Image> images;
   char dummyFile[1] = "";
 
-  if (!doc->isOk()) {
+  if (!doc->isOk() || pageNum < 1 || pageNum > doc->getNumPages()) {
     goto err;
   }
   
@@ -288,13 +288,13 @@ std::vector<Image> PdfLoader::extractImages(int pageNum) {
 }
 
 Image PdfLoader::pageToImage(int pageNum, int dpi) {
-  Image pageImage;
+  Image pageImage = {0, 0, 0, 0, nullptr};
   SplashColor paperColor;
   SplashOutputDev *splashOut;
   SplashBitmap *bitmap;
   bool pngAlpha = false;
 
-  if (!doc->isOk()) {
+  if (!doc->isOk() || pageNum < 1 || pageNum > doc->getNumPages() || dpi < 1) {
     goto err;
   }
   
