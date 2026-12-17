@@ -29,3 +29,4 @@
  - Fixed memory leaks in PdfLoader(), extractText(), extractImages(), pageToImage() and extractPageInfo()
  - Added missing font detection
  - Improvements for overall robustness
+ - Added option to discard clipped text

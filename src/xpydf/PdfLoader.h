@@ -14,6 +14,7 @@
 
 typedef struct LoaderConfig {
   GBool clipText = gFalse;
+  GBool discardClipText = gFalse;
   GBool discardDiag = gTrue;
   GBool discardRotatedText = gTrue;
   GBool noPageBreaks = gFalse;

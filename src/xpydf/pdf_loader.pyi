@@ -22,6 +22,7 @@ class PdfLoader:
         self,
         filename: str,
         cliptext: bool = False,
+        discard_cliptext: bool = False,
         discard_diag: bool = True,
         discard_rotated_text: bool = True,
         no_page_breaks: bool = False,

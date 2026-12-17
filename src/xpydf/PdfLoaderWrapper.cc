@@ -46,8 +46,9 @@ PyObject *construct(PyObject *self, PyObject *args) {
     char *ownerPw = NULL;
     char *userPw = NULL;
     
-    if (!PyArg_ParseTuple(args, "Opppppippzz", &pobj0,
+    if (!PyArg_ParseTuple(args, "Oppppppippzz", &pobj0,
         &(config.clipText),
+        &(config.discardClipText),
         &(config.discardDiag),
         &(config.discardRotatedText),
         &(config.verbose),
@@ -230,7 +231,7 @@ PyObject *deleteObject(PyObject *self, PyObject *args) {
     if (loader) {
         delete loader;
     }
-
+    
     return Py_BuildValue("");
 }
 

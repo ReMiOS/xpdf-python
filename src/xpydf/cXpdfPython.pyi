@@ -9,6 +9,7 @@ class XpdfPythonCapsule: ...
 def construct(
     filename: str,
     cliptext: bool,
+    discardClipText: bool = False,
     discard_diag: bool,
     discard_rotated_text: bool,
     verbose: bool,

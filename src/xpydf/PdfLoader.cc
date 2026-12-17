@@ -152,6 +152,7 @@ PdfLoader::PdfLoader(LoaderConfig config, char *fileName, char *ownerPw, char *u
   }
 
   textOutControl.clipText = config.clipText;
+  textOutControl.discardClippedText = config.discardClipText;
   textOutControl.discardDiagonalText = config.discardDiag;
   textOutControl.discardRotatedText = config.discardRotatedText;
   textOutControl.insertBOM = config.insertBOM;

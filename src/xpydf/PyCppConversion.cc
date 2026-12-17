@@ -19,7 +19,7 @@ static int setItem(PyObject *dict, const char *key, PyObject *val) {
 }
 // ------------------- Helpers for converting between Python and C++ -------------------
 
-PyObject *vectorStringToList(const vector<string> &data) {
+PyObject *vectorStringToList(const vector<string	> &data) {
     PyObject *listObj = PyList_New(data.size());
     if (!listObj) throw logic_error("Unable to allocate memory for Python list");
 

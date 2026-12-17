@@ -56,6 +56,7 @@ class PdfLoader:
         self,
         filename: str,
         cliptext: bool = False,
+        discard_cliptext: bool = False,
         discard_diag: bool = True,
         discard_rotated_text: bool = True,
         verbose: bool = False,
@@ -74,6 +75,8 @@ class PdfLoader:
             Path to the pdf to load
         cliptext : bool, optional
             _description_, by default False
+        discard_cliptext : bool, optional
+            Remove text that falls outside the clipping path, by default False
         discard_diag : bool, optional
             Remove diagonal text, like watermarks, by default True
         discard_rotated_text : bool, optional
@@ -105,7 +108,7 @@ class PdfLoader:
 
         self.filename = filename
         self.capsule = cXpdfPython.construct(
-            filename, cliptext, discard_diag, discard_rotated_text, verbose, quiet, xpdf_mode, map_numeric_char_names, map_unknown_char_names, owner_password, user_password
+            filename, cliptext, discard_cliptext, discard_diag, discard_rotated_text, verbose, quiet, xpdf_mode, map_numeric_char_names, map_unknown_char_names, owner_password, user_password
         )
 
     def extract_bytes(self) -> List[bytes]:
