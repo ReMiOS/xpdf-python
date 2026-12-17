@@ -43,6 +43,7 @@ xpdf_files = [
     "JPXStream.cc",
     "Lexer.cc",
     "Link.cc",
+    "LocalParams.cc",
     "NameToCharCode.cc",
     "Object.cc",
     "OptionalContent.cc",

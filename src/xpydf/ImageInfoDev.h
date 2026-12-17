@@ -20,7 +20,7 @@ public:
     char *fileRootA,
     GBool dumpJPEGA,
     GBool dumpJPXA,
-		GBool dumpRawA,
+    GBool dumpRawA,
     GBool uniqueA,
     GBool listA,
     GBool listOnlyA
