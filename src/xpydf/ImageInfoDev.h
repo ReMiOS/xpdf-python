@@ -27,10 +27,15 @@ public:
   ) : ImageOutputDev(fileRootA, dumpJPEGA, dumpJPXA, dumpRawA, uniqueA, listA, listOnlyA) {};
 
   virtual void startPage(int pageNum, GfxState *state);
-  
+
+  virtual void tilingPatternFill(GfxState *state, Gfx *gfx, Object *strRef,
+    int paintType, int tilingType, Dict *resDict, double *mat, double *bbox,
+    int x0, int y0, int x1, int y1, double xStep, double yStep) {}
+	
   virtual void drawImage(GfxState *state, Object *ref, Stream *str,
     int width, int height, GfxImageColorMap *colorMap,
     int *maskColors, GBool inlineImg, GBool interpolate);
+	
   virtual void drawImageMask(GfxState *state, Object *ref, Stream *str,
     int width, int height, GBool invert,
     GBool inlineImg, GBool interpolate);
