@@ -33,102 +33,21 @@
 #include "ImageDataDev.h"
 #include "ImageInfoDev.h"
 
-#include <Python.h>
-
-
-static int pythonWarning(PyObject *category, const char *message)
-{
-    if (!Py_IsInitialized()) {
-        fprintf(stderr, "WARNING: %s\n", message);
-        return 0;
-    }
-
-    PyGILState_STATE gstate = PyGILState_Ensure();
-
-    int result = PyErr_WarnExplicit(
-        category,
-        message,
-        "xpydf",
-        1,
-        "xpydf",
-        NULL
-    );
-
-    PyGILState_Release(gstate);
-
-    return result;
-}
-
-static bool hasFont(const char *name)
-{
-    int fontNum = 0;
-    double oblique = 0;
-
-    GString fontName(name);
-
-    GString *path = globalParams->findBase14FontFile(
-        &fontName, &fontNum, &oblique
-    );
-
-    if (path) {
-        delete path;
-        return true;
-    }
-
-    return false;
-}
-
-static void checkFonts()
-{
-    static const char *fonts[] = {
-        "Courier",
-        "Courier-Bold",
-        "Courier-BoldOblique",
-        "Courier-Oblique",
-
-        "Helvetica",
-        "Helvetica-Bold",
-        "Helvetica-BoldOblique",
-        "Helvetica-Oblique",
-
-        "Symbol",
-
-        "Times-Bold",
-        "Times-BoldItalic",
-        "Times-Italic",
-        "Times-Roman",
-
-        "ZapfDingbats"
-    };
-
-    for (const char *font : fonts) {
-        if (!hasFont(font)) {
-            std::string message =
-                std::string("Font not found: ") + font;
-
-            pythonWarning(PyExc_UserWarning, message.c_str());
-        }
-    }
-}
-
 static void outputToStringStream(void *stream, const char *text, int len) {
   ((std::stringstream *)stream)->write(text, len);
 }
 
 PdfLoader::PdfLoader(LoaderConfig config, char *fileName, char *ownerPw, char *userPw) {
 
-    if (globalParams == NULL) {
+  if (globalParams == NULL) {
 
-        globalParams = new GlobalParams("xpdfrc");
+      globalParams = new GlobalParams("xpdfrc");
   
-        globalParams->setErrQuiet(config.quiet);
+      globalParams->setErrQuiet(config.quiet);
 
-        // initialise system fonts
-        globalParams->setupBaseFonts(NULL);
-
-        // check availability of fonts
-        checkFonts();
-    }
+      // initialise system fonts
+      globalParams->setupBaseFonts(NULL);
+  }
   
   globalParams->setPrintStatusInfo(config.verbose);
   globalParams->setErrQuiet(config.quiet);
